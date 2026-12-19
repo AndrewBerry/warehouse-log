@@ -76,19 +76,21 @@ const ManageBoxesModalContent = ({
       />
 
       <Box p="md">
+        <SimpleGrid cols={2}>
+          <Stat label="Total weight (kg)" value={session.totalWeightKg} />
+          <Stat label="Total boxes" value={session.boxes.length} />
+        </SimpleGrid>
+      </Box>
+
+      <Divider />
+
+      <Box p="md">
         {session.boxes.length === 0 ? (
           <Box py="xl">
             <EmptyState icon={<SmileySadIcon />} title="No boxes tracked yet" />
           </Box>
         ) : (
           <Stack gap="lg">
-            <SimpleGrid cols={2}>
-              <Stat label="Total weight (kg)" value={session.totalWeightKg} />
-              <Stat label="Total boxes" value={session.boxes.length} />
-            </SimpleGrid>
-
-            <Divider />
-
             <Table>
               <Table.Thead>
                 <Table.Tr>

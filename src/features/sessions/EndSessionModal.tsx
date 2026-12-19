@@ -88,14 +88,16 @@ const EndSessionModalContent = ({
       />
 
       <Box p="md">
+        <SimpleGrid cols={2}>
+          <Stat label="Total weight (kg)" value={totalWeightKg} />
+          <Stat label="Total boxes" value={session.boxes.length} />
+        </SimpleGrid>
+      </Box>
+
+      <Divider />
+
+      <Box px="md" py="xl">
         <Stack gap="lg">
-          <SimpleGrid cols={2}>
-            <Stat label="Total weight (kg)" value={totalWeightKg} />
-            <Stat label="Total boxes" value={session.boxes.length} />
-          </SimpleGrid>
-
-          <Divider />
-
           <Timeline bulletSize={24} lineWidth={2}>
             <Timeline.Item
               bullet={<ReceiptIcon size={12} />}
