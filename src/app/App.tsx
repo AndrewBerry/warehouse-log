@@ -1,13 +1,6 @@
 import { useState } from "react";
 import { useSessionsStore } from "../features/sessions/session-store";
-import {
-  Box,
-  Button,
-  Container,
-  Group,
-  Popover,
-  Title,
-} from "@mantine/core";
+import { Box, Button, Container, Group, Popover, Title } from "@mantine/core";
 import { FolderPlusIcon } from "@phosphor-icons/react";
 
 import { SessionsCards } from "../features/sessions/SessionCard";
@@ -82,7 +75,6 @@ const CreateSessionButton = () => {
       trapFocus
       position="bottom"
       withArrow
-      withOverlay
       shadow="md"
     >
       <Popover.Target>
@@ -101,4 +93,3 @@ const CreateSessionButton = () => {
     </Popover>
   );
 };
-
