@@ -1,23 +1,24 @@
 import { useState } from "react";
-import { useSessionsStore } from "./session_store";
+import { useSessionsStore } from "../features/sessions/session-store";
 import {
   Box,
   Button,
   Container,
   Group,
   Popover,
-  Stack,
-  TextInput,
   Title,
 } from "@mantine/core";
 import { FolderPlusIcon } from "@phosphor-icons/react";
 
-import { SessionsCards } from "./session_card";
-import { useForm } from "@mantine/form";
-import { EndSessionModal } from "./end_session_modal";
-import { ManageBoxesModal } from "./manage_boxes_modal";
+import { SessionsCards } from "../features/sessions/SessionCard";
+import { EndSessionModal } from "../features/sessions/EndSessionModal";
+import { ManageBoxesModal } from "../features/sessions/ManageBoxesModal";
+import { CreateSessionForm } from "../features/sessions/CreateSessionForm";
 
 export const App = () => {
+  const [manageSessionId, setManageSessionId] = useState<string | null>(null);
+  const [endSessionId, setEndSessionId] = useState<string | null>(null);
+
   return (
     <>
       <Box
@@ -36,13 +37,22 @@ export const App = () => {
         </Box>
         <Box py="lg" flex="1" bg="gray.0">
           <Container size="md">
-            <SessionsCards />
+            <SessionsCards
+              onManageSession={setManageSessionId}
+              onEndSession={setEndSessionId}
+            />
           </Container>
         </Box>
       </Box>
 
-      <ManageBoxesModal />
-      <EndSessionModal />
+      <ManageBoxesModal
+        sessionId={manageSessionId}
+        onClose={() => setManageSessionId(null)}
+      />
+      <EndSessionModal
+        sessionId={endSessionId}
+        onClose={() => setEndSessionId(null)}
+      />
     </>
   );
 };
@@ -58,8 +68,10 @@ const CreateSessionButton = () => {
   const togglePopover = () => setPopoverOpen((opened) => !opened);
 
   const onFormSubmit = (name: string) => {
-    createSession(name);
-    setPopoverOpen(false);
+    const result = createSession(name);
+    if (result.ok) {
+      setPopoverOpen(false);
+    }
   };
 
   return (
@@ -90,33 +102,3 @@ const CreateSessionButton = () => {
   );
 };
 
-const CreateSessionForm = ({
-  onSubmit,
-}: {
-  onSubmit: (name: string) => void;
-}) => {
-  const form = useForm<{ name: string }>({
-    mode: "uncontrolled",
-    validate: {
-      name: (value) => (value != null && value.length > 0 ? null : "Required"),
-    },
-  });
-
-  return (
-    <form onSubmit={form.onSubmit(({ name }) => onSubmit(name))}>
-      <Stack gap="md">
-        <TextInput
-          label="Your Name"
-          size="sm"
-          withAsterisk
-          {...form.getInputProps("name")}
-        />
-        <Group justify="flex-end">
-          <Button type="submit" size="sm">
-            Submit
-          </Button>
-        </Group>
-      </Stack>
-    </form>
-  );
-};

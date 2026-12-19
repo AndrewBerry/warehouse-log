@@ -1,6 +1,5 @@
 import {
   Anchor,
-  Avatar,
   Box,
   Button,
   Divider,
@@ -12,89 +11,69 @@ import {
   SimpleGrid,
   Stack,
   Table,
-  Text,
 } from "@mantine/core";
-import { create } from "zustand";
-import { useSessionsStore } from "./session_store";
-import { RelativeDate } from "./relative_date";
+import { useSessionsStore } from "./session-store";
+import { RelativeDate } from "../../shared/RelativeDate";
 import { PencilSimpleIcon, SmileySadIcon, XIcon } from "@phosphor-icons/react";
-import { Stat } from "./stat";
+import { Stat } from "../../shared/Stat";
 import { useShallow } from "zustand/shallow";
 import { useForm } from "@mantine/form";
 import { useState } from "react";
+import { getBoxesNewestFirst, getSessionMetrics } from "./session-domain";
+import { SessionModalHeader } from "./SessionModalHeader";
 
-type ManageBoxesModalState = {
+export const ManageBoxesModal = ({
+  sessionId,
+  onClose,
+}: {
   sessionId: string | null;
-};
-
-type ManageBoxesModalActions = {
-  setSessionId: (sessionId: string | null) => void;
-};
-
-export const useManageBoxesModalStore = create<
-  ManageBoxesModalState & ManageBoxesModalActions
->((set) => ({
-  sessionId: null,
-  setSessionId: (sessionId) => set({ sessionId }),
-}));
-
-export const ManageBoxesModal = () => {
-  const sessionId = useManageBoxesModalStore((state) => state.sessionId);
-  const setSessionId = useManageBoxesModalStore((state) => state.setSessionId);
-
+  onClose: () => void;
+}) => {
   return (
-    <Modal.Root opened={sessionId != null} onClose={() => setSessionId(null)}>
+    <Modal.Root opened={sessionId != null} onClose={onClose}>
       <Modal.Overlay />
-      <Modal.Content>
+      <Modal.Content aria-label="Manage boxes">
         {sessionId != null ? (
-          <ManageBoxesModalContent sessionId={sessionId} />
+          <ManageBoxesModalContent sessionId={sessionId} onClose={onClose} />
         ) : null}
       </Modal.Content>
     </Modal.Root>
   );
 };
 
-const ManageBoxesModalContent = ({ sessionId }: { sessionId: string }) => {
+const ManageBoxesModalContent = ({
+  sessionId,
+  onClose,
+}: {
+  sessionId: string;
+  onClose: () => void;
+}) => {
   const session = useSessionsStore(
     useShallow((state) => {
       const session = state.sessions.find(
         (search) => search.sessionId === sessionId,
       );
       if (!session) {
-        throw new Error("Unable to find session");
+        return null;
       }
 
       return {
         ...session,
-        totalWeightKg: session.boxes.reduce(
-          (sum, box) => sum + box.weightKg,
-          0,
-        ),
+        totalWeightKg: getSessionMetrics(session).totalWeightKg,
       };
     }),
   );
+  if (session == null) {
+    return null;
+  }
 
   return (
     <Box>
-      <Box p="md" bg={`${session.color}.0`}>
-        <Group gap="sm" justify="space-between" align="top">
-          <Group gap="sm" align="center">
-            <Avatar
-              radius="xl"
-              color={session.color}
-              name={session.name}
-            ></Avatar>
-            <div>
-              <Text size="xl">{session.name}</Text>
-              <Text size="xs">
-                <RelativeDate when={session.startedAt} />
-              </Text>
-            </div>
-          </Group>
-
-          <Modal.CloseButton />
-        </Group>
-      </Box>
+      <SessionModalHeader
+        session={session}
+        closeLabel="Close manage boxes"
+        onClose={onClose}
+      />
 
       <Box p="md">
         {session.boxes.length === 0 ? (
@@ -120,7 +99,7 @@ const ManageBoxesModalContent = ({ sessionId }: { sessionId: string }) => {
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
-                {session.boxes.toReversed().map((box, index) => (
+                {getBoxesNewestFirst(session.boxes).map((box, index) => (
                   <Table.Tr key={box.boxId}>
                     <Table.Td ta="right">
                       {session.boxes.length - index}
@@ -172,7 +151,9 @@ const EditWeightButton = ({
     },
     validate: {
       weightKg: (value) =>
-        value != null && value !== 0 ? null : "Invalid weight",
+        value != null && Number.isFinite(value) && value > 0
+          ? null
+          : "Invalid weight",
     },
   });
 
@@ -191,6 +172,7 @@ const EditWeightButton = ({
           component="button"
           underline="always"
           style={{ cursor: "pointer" }}
+          aria-label={`Edit weight for box ${boxId}`}
           onClick={() => setPopoverOpen(true)}
         >
           {weightKg} <PencilSimpleIcon />
@@ -237,7 +219,11 @@ const RemoveBoxButton = ({
   return (
     <Popover width={200} trapFocus position="right" withArrow shadow="md">
       <Popover.Target>
-        <Button variant="default" size="compact-sm">
+        <Button
+          variant="default"
+          size="compact-sm"
+          aria-label={`Remove box ${boxId}`}
+        >
           <XIcon size={14} />
         </Button>
       </Popover.Target>

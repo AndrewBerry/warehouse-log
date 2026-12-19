@@ -1,15 +1,7 @@
 import { Tooltip } from "@mantine/core";
 import { formatDistance } from "date-fns";
 import type { ReactNode } from "react";
-import { create } from "zustand";
-
-const useRelativeDateStore = create(() => ({
-  relativeTo: Date.now(),
-}));
-
-setInterval(() => {
-  useRelativeDateStore.setState(() => ({ relativeTo: Date.now() }));
-}, 1000);
+import { useNow } from "./useNow";
 
 export const RelativeDate = ({
   when,
@@ -20,19 +12,19 @@ export const RelativeDate = ({
   addSuffix?: true;
   children?: (value: ReactNode) => ReactNode;
 }) => {
-  const relativeTo = useRelativeDateStore((store) => store.relativeTo);
+  const relativeTo = useNow();
 
   const fromDate = new Date(relativeTo);
   const toDate = new Date(when);
 
   const value = (
     <Tooltip label={toDate.toLocaleString()} withArrow>
-      <span>
+      <time dateTime={toDate.toISOString()}>
         {formatDistance(toDate, fromDate, {
           includeSeconds: true,
           addSuffix,
         })}
-      </span>
+      </time>
     </Tooltip>
   );
 

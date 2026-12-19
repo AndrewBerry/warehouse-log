@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSessionsStore } from "./session_store";
+import { useSessionsStore } from "./session-store";
 import { useShallow } from "zustand/shallow";
 import {
   Avatar,
@@ -9,26 +9,29 @@ import {
   CheckIcon,
   EmptyState,
   Group,
-  NumberInput,
   Popover,
   SimpleGrid,
-  Stack,
   Text,
 } from "@mantine/core";
-import { RelativeDate } from "./relative_date";
+import { RelativeDate } from "../../shared/RelativeDate";
 import {
   GearSixIcon,
   RowsPlusBottomIcon,
   SignOutIcon,
   StackPlusIcon,
 } from "@phosphor-icons/react";
-import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
-import { Stat } from "./stat";
-import { useEndSessionModalStore } from "./end_session_modal";
-import { useManageBoxesModalStore } from "./manage_boxes_modal";
+import { Stat } from "../../shared/Stat";
+import { getSessionMetrics } from "./session-domain";
+import { AddBoxForm } from "./AddBoxForm";
 
-export const SessionsCards = () => {
+export const SessionsCards = ({
+  onManageSession,
+  onEndSession,
+}: {
+  onManageSession: (sessionId: string) => void;
+  onEndSession: (sessionId: string) => void;
+}) => {
   const sessionIds = useSessionsStore(
     useShallow((state) => state.sessions.map((session) => session.sessionId)),
   );
@@ -44,27 +47,32 @@ export const SessionsCards = () => {
   ) : (
     <SimpleGrid cols={2}>
       {sessionIds.map((sessionId) => (
-        <SessionCard key={sessionId} sessionId={sessionId} />
+        <SessionCard
+          key={sessionId}
+          sessionId={sessionId}
+          onManage={() => onManageSession(sessionId)}
+          onEnd={() => onEndSession(sessionId)}
+        />
       ))}
     </SimpleGrid>
   );
 };
 
-export const SessionCard = ({ sessionId }: { sessionId: string }) => {
+export const SessionCard = ({
+  sessionId,
+  onManage,
+  onEnd,
+}: {
+  sessionId: string;
+  onManage: () => void;
+  onEnd: () => void;
+}) => {
   const session = useSessionsStore((state) =>
     state.sessions.find((search) => search.sessionId === sessionId),
   );
   if (session == null) {
-    throw new Error(`Can't find session ID ${sessionId}`);
+    return null;
   }
-
-  const setEndSessionModalSessionId = useEndSessionModalStore(
-    (state) => state.setSessionId,
-  );
-
-  const setManageBoxesModalSessionId = useManageBoxesModalStore(
-    (state) => state.setSessionId,
-  );
 
   return (
     <Card withBorder>
@@ -90,7 +98,7 @@ export const SessionCard = ({ sessionId }: { sessionId: string }) => {
             variant="default"
             size="xs"
             leftSection={<GearSixIcon size={18} />}
-            onClick={() => setManageBoxesModalSessionId(sessionId)}
+            onClick={onManage}
           >
             Manage boxes
           </Button>
@@ -98,7 +106,7 @@ export const SessionCard = ({ sessionId }: { sessionId: string }) => {
             variant="default"
             size="xs"
             leftSection={<SignOutIcon size={18} />}
-            onClick={() => setEndSessionModalSessionId(sessionId)}
+            onClick={onEnd}
           >
             End session
           </Button>
@@ -117,21 +125,19 @@ const AddBoxButton = ({ sessionId }: { sessionId: string }) => {
         (search) => search.sessionId === sessionId,
       );
       if (!session) {
-        throw new Error("Unable to find session");
+        return {
+          sessionColor: "blue",
+          totalBoxes: 0,
+          totalWeight: 0,
+        };
       }
 
-      const { totalBoxes, totalWeight } = session.boxes.reduce(
-        ({ totalBoxes, totalWeight }, box) => ({
-          totalBoxes: totalBoxes + 1,
-          totalWeight: totalWeight + box.weightKg,
-        }),
-        { totalBoxes: 0, totalWeight: 0 },
-      );
+      const metrics = getSessionMetrics(session);
 
       return {
         sessionColor: session.color,
-        totalBoxes,
-        totalWeight,
+        totalBoxes: metrics.totalBoxes,
+        totalWeight: metrics.totalWeightKg,
       };
     }),
   );
@@ -145,7 +151,11 @@ const AddBoxButton = ({ sessionId }: { sessionId: string }) => {
   const toggleTrackBoxFormOpen = () => setTrackBoxFormOpen((opened) => !opened);
 
   const onAddBoxFormSubmit = (weightKg: number) => {
-    createBox(sessionId, weightKg);
+    const result = createBox(sessionId, weightKg);
+    if (!result.ok) {
+      return;
+    }
+
     setTrackBoxFormOpen(false);
 
     notifications.show({
@@ -198,33 +208,3 @@ const AddBoxButton = ({ sessionId }: { sessionId: string }) => {
   );
 };
 
-const AddBoxForm = ({ onSubmit }: { onSubmit: (weightKg: number) => void }) => {
-  const form = useForm<{ weightKg: number }>({
-    mode: "uncontrolled",
-    validate: {
-      weightKg: (value) =>
-        value != null && value !== 0 ? null : "Invalid weight",
-    },
-  });
-
-  return (
-    <form onSubmit={form.onSubmit(({ weightKg }) => onSubmit(weightKg))}>
-      <Stack gap="md">
-        <NumberInput
-          label="Weight (kg)"
-          placeholder="0.0"
-          size="sm"
-          withAsterisk
-          allowNegative={false}
-          hideControls={true}
-          {...form.getInputProps("weightKg")}
-        />
-        <Group justify="flex-end">
-          <Button type="submit" size="sm">
-            Submit
-          </Button>
-        </Group>
-      </Stack>
-    </form>
-  );
-};

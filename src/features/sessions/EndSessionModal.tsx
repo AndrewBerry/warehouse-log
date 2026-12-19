@@ -1,11 +1,9 @@
 import {
   Anchor,
-  Avatar,
   Box,
   Button,
   Checkbox,
   Divider,
-  Group,
   Modal,
   QRCode,
   SimpleGrid,
@@ -13,73 +11,64 @@ import {
   Text,
   Timeline,
 } from "@mantine/core";
-import { create } from "zustand";
-import { useSessionsStore } from "./session_store";
-import { RelativeDate } from "./relative_date";
+import { useSessionsStore } from "./session-store";
 import {
   ArrowSquareOutIcon,
   CheckFatIcon,
   ReceiptIcon,
   SignOutIcon,
 } from "@phosphor-icons/react";
-import { createFormUrl } from "./form_url";
+import { createFormUrl } from "../../shared/createFormUrl";
 import { formatISO } from "date-fns";
 import { useState } from "react";
-import { Stat } from "./stat";
+import { Stat } from "../../shared/Stat";
+import { getSessionMetrics } from "./session-domain";
+import { SessionModalHeader } from "./SessionModalHeader";
 
-type EndSessionModalState = {
+export const EndSessionModal = ({
+  sessionId,
+  onClose,
+}: {
   sessionId: string | null;
-};
-
-type EndSessionModalActions = {
-  setSessionId: (sessionId: string | null) => void;
-};
-
-export const useEndSessionModalStore = create<
-  EndSessionModalState & EndSessionModalActions
->((set) => ({
-  sessionId: null,
-  setSessionId: (sessionId) => set({ sessionId }),
-}));
-
-export const EndSessionModal = () => {
-  const sessionId = useEndSessionModalStore((state) => state.sessionId);
-  const setSessionId = useEndSessionModalStore((state) => state.setSessionId);
-
+  onClose: () => void;
+}) => {
   return (
-    <Modal.Root opened={sessionId != null} onClose={() => setSessionId(null)}>
+    <Modal.Root opened={sessionId != null} onClose={onClose}>
       <Modal.Overlay />
-      <Modal.Content>
+      <Modal.Content aria-label="End session">
         {sessionId != null ? (
-          <EndSessionModalContent sessionId={sessionId} />
+          <EndSessionModalContent sessionId={sessionId} onClose={onClose} />
         ) : null}
       </Modal.Content>
     </Modal.Root>
   );
 };
 
-const EndSessionModalContent = ({ sessionId }: { sessionId: string }) => {
-  const removeSession = useSessionsStore((state) => state.removeSession);
-  const setSessionId = useEndSessionModalStore((state) => state.setSessionId);
+const EndSessionModalContent = ({
+  sessionId,
+  onClose,
+}: {
+  sessionId: string;
+  onClose: () => void;
+}) => {
+  const endSession = useSessionsStore((state) => state.endSession);
 
   const session = useSessionsStore((state) => {
     const session = state.sessions.find(
       (search) => search.sessionId === sessionId,
     );
-    if (!session) {
-      throw new Error("Unable to find session");
-    }
+    if (!session) return null;
 
     return session;
   });
-  const totalWeightKg = session.boxes.reduce(
-    (sum, box) => sum + box.weightKg,
-    0,
-  );
-  const totalHours = Math.max(
-    0,
-    (Date.now() - session.startedAt) / (1000 * 60 * 60),
-  );
+  const [checkboxChecked, setCheckboxChecked] = useState(false);
+
+  if (session == null) {
+    return null;
+  }
+  const metrics = getSessionMetrics(session);
+  const totalWeightKg = metrics.totalWeightKg;
+  const totalHours = metrics.durationHours;
   const formUrl = createFormUrl({
     date: formatISO(new Date(session.startedAt), {
       representation: "date",
@@ -90,29 +79,13 @@ const EndSessionModalContent = ({ sessionId }: { sessionId: string }) => {
     totalWeightKg,
   });
 
-  const [checkboxChecked, setCheckboxChecked] = useState(false);
-
   return (
     <Box>
-      <Box p="md" bg={`${session.color}.0`}>
-        <Group gap="sm" justify="space-between" align="top">
-          <Group gap="sm" align="center">
-            <Avatar
-              radius="xl"
-              color={session.color}
-              name={session.name}
-            ></Avatar>
-            <div>
-              <Text size="xl">{session.name}</Text>
-              <Text size="xs">
-                <RelativeDate when={session.startedAt} />
-              </Text>
-            </div>
-          </Group>
-
-          <Modal.CloseButton />
-        </Group>
-      </Box>
+      <SessionModalHeader
+        session={session}
+        closeLabel="Close end session"
+        onClose={onClose}
+      />
 
       <Box p="md">
         <Stack gap="lg">
@@ -135,18 +108,7 @@ const EndSessionModalContent = ({ sessionId }: { sessionId: string }) => {
                 </Text>
 
                 <Stack gap="xs" align="center">
-                  <QRCode
-                    size={240}
-                    value={createFormUrl({
-                      date: formatISO(new Date(session.startedAt), {
-                        representation: "date",
-                      }),
-                      boxCount: session.boxes.length,
-                      name: session.name,
-                      totalHours,
-                      totalWeightKg,
-                    })}
-                  />
+                  <QRCode size={240} value={formUrl} />
                   <Text size="xs">
                     <Anchor
                       href={formUrl}
@@ -177,7 +139,7 @@ const EndSessionModalContent = ({ sessionId }: { sessionId: string }) => {
                   onChange={(event) =>
                     setCheckboxChecked(event.currentTarget.checked)
                   }
-                  label="I have submitted the Daily Sort form"
+                  label="I have submitted the Daily Sort form and confirmed the details"
                 />
 
                 <Button
@@ -186,8 +148,10 @@ const EndSessionModalContent = ({ sessionId }: { sessionId: string }) => {
                   disabled={!checkboxChecked}
                   leftSection={<SignOutIcon size={18} />}
                   onClick={() => {
-                    setSessionId(null);
-                    removeSession(sessionId);
+                    const result = endSession(sessionId);
+                    if (result.ok) {
+                      onClose();
+                    }
                   }}
                 >
                   End session
