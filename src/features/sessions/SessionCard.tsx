@@ -45,7 +45,7 @@ export const SessionsCards = ({
       />
     </Box>
   ) : (
-    <SimpleGrid cols={2}>
+    <SimpleGrid cols={{ base: 1, sm: 2 }}>
       {sessionIds.map((sessionId) => (
         <SessionCard
           key={sessionId}
@@ -187,7 +187,7 @@ const AddBoxButton = ({ sessionId }: { sessionId: string }) => {
       onChange={onTrackBoxFormOpenChanged}
       width={250}
       trapFocus
-      position="right"
+      position="bottom"
       withArrow
       shadow="md"
     >
