@@ -165,7 +165,7 @@ const EditWeightButton = ({
       onChange={(opened) => setPopoverOpen(opened)}
       width={250}
       trapFocus
-      position="right"
+      position="bottom"
       withArrow
       shadow="md"
     >

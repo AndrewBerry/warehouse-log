@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useMediaQuery } from "@mantine/hooks";
 import { useSessionsStore } from "./session-store";
 import { useShallow } from "zustand/shallow";
 import {
@@ -12,6 +13,7 @@ import {
   Popover,
   SimpleGrid,
   Text,
+  useMantineTheme,
 } from "@mantine/core";
 import { RelativeDate } from "../../shared/RelativeDate";
 import {
@@ -67,6 +69,10 @@ export const SessionCard = ({
   onManage: () => void;
   onEnd: () => void;
 }) => {
+  const theme = useMantineTheme();
+  const isLargeScreen = useMediaQuery(
+    `(min-width: ${theme.breakpoints.sm})`,
+  );
   const session = useSessionsStore((state) =>
     state.sessions.find((search) => search.sessionId === sessionId),
   );
@@ -92,11 +98,14 @@ export const SessionCard = ({
         </Group>
       </Card.Section>
       <Card.Section p="sm">
-        <Button.Group>
+        <Button.Group
+          orientation={isLargeScreen ? "horizontal" : "vertical"}
+        >
           <AddBoxButton sessionId={sessionId} />
           <Button
             variant="default"
             size="xs"
+            fw="normal"
             leftSection={<GearSixIcon size={18} />}
             onClick={onManage}
           >
@@ -105,6 +114,7 @@ export const SessionCard = ({
           <Button
             variant="default"
             size="xs"
+            fw="normal"
             leftSection={<SignOutIcon size={18} />}
             onClick={onEnd}
           >
@@ -195,6 +205,7 @@ const AddBoxButton = ({ sessionId }: { sessionId: string }) => {
         <Button
           variant="default"
           size="xs"
+          fw="normal"
           leftSection={<StackPlusIcon size={18} />}
           onClick={toggleTrackBoxFormOpen}
         >
@@ -207,4 +218,3 @@ const AddBoxButton = ({ sessionId }: { sessionId: string }) => {
     </Popover>
   );
 };
-
