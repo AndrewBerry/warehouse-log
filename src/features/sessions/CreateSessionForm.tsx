@@ -21,6 +21,7 @@ export const CreateSessionForm = ({
           label="Your Name"
           size="sm"
           withAsterisk
+          autoFocus
           {...form.getInputProps("name")}
         />
         <Group justify="flex-end">

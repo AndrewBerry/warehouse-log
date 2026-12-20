@@ -104,13 +104,18 @@ const EndSessionModalContent = ({
               title="1. Submit details to the daily sort form"
             >
               <Stack gap="md">
-                <Text c="dimmed" size="sm">
+                <Text c="dimmed" size="sm" hiddenFrom="sm">
+                  Click the link below to open the Daily Sort form.
+                </Text>
+                <Text c="dimmed" size="sm" visibleFrom="sm">
                   Scan the QR code below or use the link to access the Daily
                   Sort form.
                 </Text>
 
                 <Stack gap="xs" align="center">
-                  <QRCode size={240} value={formUrl} />
+                  <Box visibleFrom="sm">
+                    <QRCode size={240} value={formUrl} />
+                  </Box>
                   <Text size="xs">
                     <Anchor
                       href={formUrl}

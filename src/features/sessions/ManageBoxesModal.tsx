@@ -193,6 +193,7 @@ const EditWeightButton = ({
               placeholder="0.0"
               size="sm"
               withAsterisk
+              autoFocus
               allowNegative={false}
               hideControls={true}
               {...form.getInputProps("weightKg")}
