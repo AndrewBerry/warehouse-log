@@ -10,13 +10,13 @@ export type Session = {
 
 export type Box = {
   boxId: string;
-  weightKg: number;
+  weightGrams: number;
   loggedAt: number;
 };
 
 export type SessionMetrics = {
   totalBoxes: number;
-  totalWeightKg: number;
+  totalWeightGrams: number;
   durationHours: number;
 };
 
@@ -37,22 +37,32 @@ export const validateSessionName = (name: string): void => {
   }
 };
 
-export const validateBoxWeight = (weightKg: number): void => {
-  if (!Number.isFinite(weightKg) || weightKg <= 0) {
+export const validateBoxWeight = (weightGrams: number): void => {
+  if (!Number.isSafeInteger(weightGrams) || weightGrams <= 0) {
     throw new Error("Box weight must be greater than zero");
   }
 };
 
-export const normalizeBoxWeight = (weightKg: number): number =>
-  Math.round((weightKg + Number.EPSILON) * 1000) / 1000;
+export const kilogramsToGrams = (weightKg: number): number =>
+  Math.round((weightKg + Number.EPSILON) * 1000);
+
+export const gramsToKilograms = (weightGrams: number): number =>
+  weightGrams / 1000;
+
+const weightFormatter = new Intl.NumberFormat(undefined, {
+  maximumFractionDigits: 3,
+});
+
+export const formatWeight = (weightGrams: number): string =>
+  weightFormatter.format(gramsToKilograms(weightGrams));
 
 export const getSessionMetrics = (
   session: Session,
   at = systemClock(),
 ): SessionMetrics => ({
   totalBoxes: session.boxes.length,
-  totalWeightKg: session.boxes.reduce(
-    (totalWeightKg, box) => totalWeightKg + box.weightKg,
+  totalWeightGrams: session.boxes.reduce(
+    (totalWeightGrams, box) => totalWeightGrams + box.weightGrams,
     0,
   ),
   durationHours: Math.max(0, (at - session.startedAt) / (1000 * 60 * 60)),

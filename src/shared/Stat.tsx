@@ -5,10 +5,12 @@ export const Stat = ({
   prevValue,
   value,
   label,
+  decimalScale,
 }: {
   prevValue?: number;
   value: number;
   label: string;
+  decimalScale?: number;
 }) => {
   const [actual, setActual] = useState(prevValue ?? value);
 
@@ -24,5 +26,13 @@ export const Stat = ({
     return () => clearTimeout(timeoutId);
   }, [prevValue, value]);
 
-  return <MantineStat label={label} value={actual} animate thousandSeparator />;
+  return (
+    <MantineStat
+      label={label}
+      value={actual}
+      animate
+      thousandSeparator
+      decimalScale={decimalScale}
+    />
+  );
 };

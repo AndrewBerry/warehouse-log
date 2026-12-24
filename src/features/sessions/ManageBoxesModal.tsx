@@ -19,7 +19,13 @@ import { Stat } from "../../shared/Stat";
 import { useShallow } from "zustand/shallow";
 import { useForm } from "@mantine/form";
 import { useState } from "react";
-import { getBoxesNewestFirst, getSessionMetrics } from "./session-domain";
+import {
+  formatWeight,
+  gramsToKilograms,
+  getBoxesNewestFirst,
+  getSessionMetrics,
+  kilogramsToGrams,
+} from "./session-domain";
 import { SessionModalHeader } from "./SessionModalHeader";
 
 export const ManageBoxesModal = ({
@@ -59,7 +65,7 @@ const ManageBoxesModalContent = ({
 
       return {
         ...session,
-        totalWeightKg: getSessionMetrics(session).totalWeightKg,
+        totalWeightGrams: getSessionMetrics(session).totalWeightGrams,
       };
     }),
   );
@@ -77,7 +83,11 @@ const ManageBoxesModalContent = ({
 
       <Box p="md">
         <SimpleGrid cols={2}>
-          <Stat label="Total weight (kg)" value={session.totalWeightKg} />
+          <Stat
+            label="Total weight (kg)"
+            value={gramsToKilograms(session.totalWeightGrams)}
+            decimalScale={3}
+          />
           <Stat label="Total boxes" value={session.boxes.length} />
         </SimpleGrid>
       </Box>
@@ -108,7 +118,7 @@ const ManageBoxesModalContent = ({
                     </Table.Td>
                     <Table.Td ta="right">
                       <EditWeightButton
-                        weightKg={box.weightKg}
+                        weightGrams={box.weightGrams}
                         sessionId={sessionId}
                         boxId={box.boxId}
                       />
@@ -134,11 +144,11 @@ const ManageBoxesModalContent = ({
 };
 
 const EditWeightButton = ({
-  weightKg,
+  weightGrams,
   sessionId,
   boxId,
 }: {
-  weightKg: number;
+  weightGrams: number;
   sessionId: string;
   boxId: string;
 }) => {
@@ -149,7 +159,7 @@ const EditWeightButton = ({
   const form = useForm<{ weightKg: number }>({
     mode: "uncontrolled",
     initialValues: {
-      weightKg,
+      weightKg: gramsToKilograms(weightGrams),
     },
     validate: {
       weightKg: (value) =>
@@ -177,13 +187,13 @@ const EditWeightButton = ({
           aria-label={`Edit weight for box ${boxId}`}
           onClick={() => setPopoverOpen(true)}
         >
-          {weightKg} <PencilSimpleIcon />
+          {formatWeight(weightGrams)} <PencilSimpleIcon />
         </Anchor>
       </Popover.Target>
       <Popover.Dropdown>
         <form
           onSubmit={form.onSubmit(({ weightKg }) => {
-            updateBoxWeight(sessionId, boxId, weightKg);
+            updateBoxWeight(sessionId, boxId, kilogramsToGrams(weightKg));
             setPopoverOpen(false);
           })}
         >
@@ -195,6 +205,7 @@ const EditWeightButton = ({
               withAsterisk
               autoFocus
               allowNegative={false}
+              decimalScale={3}
               hideControls={true}
               {...form.getInputProps("weightKg")}
             />

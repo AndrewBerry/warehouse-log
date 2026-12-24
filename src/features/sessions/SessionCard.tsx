@@ -24,7 +24,11 @@ import {
 } from "@phosphor-icons/react";
 import { notifications } from "@mantine/notifications";
 import { Stat } from "../../shared/Stat";
-import { getSessionMetrics } from "./session-domain";
+import {
+  gramsToKilograms,
+  getSessionMetrics,
+  kilogramsToGrams,
+} from "./session-domain";
 import { AddBoxForm } from "./AddBoxForm";
 
 export const SessionsCards = ({
@@ -129,7 +133,7 @@ export const SessionCard = ({
 const AddBoxButton = ({ sessionId }: { sessionId: string }) => {
   const createBox = useSessionsStore((state) => state.createBox);
 
-  const { sessionColor, totalBoxes, totalWeight } = useSessionsStore(
+  const { sessionColor, totalBoxes, totalWeightGrams } = useSessionsStore(
     useShallow((state) => {
       const session = state.sessions.find(
         (search) => search.sessionId === sessionId,
@@ -138,7 +142,7 @@ const AddBoxButton = ({ sessionId }: { sessionId: string }) => {
         return {
           sessionColor: "blue",
           totalBoxes: 0,
-          totalWeight: 0,
+          totalWeightGrams: 0,
         };
       }
 
@@ -147,7 +151,7 @@ const AddBoxButton = ({ sessionId }: { sessionId: string }) => {
       return {
         sessionColor: session.color,
         totalBoxes: metrics.totalBoxes,
-        totalWeight: metrics.totalWeightKg,
+        totalWeightGrams: metrics.totalWeightGrams,
       };
     }),
   );
@@ -161,7 +165,8 @@ const AddBoxButton = ({ sessionId }: { sessionId: string }) => {
   const toggleTrackBoxFormOpen = () => setTrackBoxFormOpen((opened) => !opened);
 
   const onAddBoxFormSubmit = (weightKg: number) => {
-    const result = createBox(sessionId, weightKg);
+    const weightGrams = kilogramsToGrams(weightKg);
+    const result = createBox(sessionId, weightGrams);
     if (!result.ok) {
       return;
     }
@@ -178,8 +183,9 @@ const AddBoxButton = ({ sessionId }: { sessionId: string }) => {
         <SimpleGrid cols={2}>
           <Stat
             label="Total weight (kg)"
-            prevValue={totalWeight}
-            value={totalWeight + weightKg}
+            prevValue={gramsToKilograms(totalWeightGrams)}
+            value={gramsToKilograms(totalWeightGrams + weightGrams)}
+            decimalScale={3}
           />
           <Stat
             label="Total boxes"

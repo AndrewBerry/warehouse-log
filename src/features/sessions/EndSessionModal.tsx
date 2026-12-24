@@ -22,7 +22,10 @@ import { createFormUrl } from "../../shared/createFormUrl";
 import { formatISO } from "date-fns";
 import { useState } from "react";
 import { Stat } from "../../shared/Stat";
-import { getSessionMetrics } from "./session-domain";
+import {
+  gramsToKilograms,
+  getSessionMetrics,
+} from "./session-domain";
 import { SessionModalHeader } from "./SessionModalHeader";
 
 export const EndSessionModal = ({
@@ -67,7 +70,7 @@ const EndSessionModalContent = ({
     return null;
   }
   const metrics = getSessionMetrics(session);
-  const totalWeightKg = metrics.totalWeightKg;
+  const totalWeightKg = gramsToKilograms(metrics.totalWeightGrams);
   const totalHours = metrics.durationHours;
   const formUrl = createFormUrl({
     date: formatISO(new Date(session.startedAt), {
@@ -89,7 +92,11 @@ const EndSessionModalContent = ({
 
       <Box p="md">
         <SimpleGrid cols={2}>
-          <Stat label="Total weight (kg)" value={totalWeightKg} />
+          <Stat
+            label="Total weight (kg)"
+            value={totalWeightKg}
+            decimalScale={3}
+          />
           <Stat label="Total boxes" value={session.boxes.length} />
         </SimpleGrid>
       </Box>

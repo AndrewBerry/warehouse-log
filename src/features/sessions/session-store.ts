@@ -6,7 +6,7 @@ import { seededColor } from "../../shared/seededColor";
 import {
   validateBoxWeight,
   validateSessionName,
-  normalizeBoxWeight,
+  kilogramsToGrams,
   systemClock,
   type ActionResult,
   type Session,
@@ -20,9 +20,9 @@ type StoreState = {
 type StoreActions = {
   createSession: (name: string) => ActionResult;
   endSession: (sessionId: string) => ActionResult;
-  createBox: (sessionId: string, weightKg: number) => ActionResult;
+  createBox: (sessionId: string, weightGrams: number) => ActionResult;
   removeBox: (sessionId: string, boxId: string) => ActionResult;
-  updateBoxWeight: (sessionId: string, boxId: string, weightKg: number) => ActionResult;
+  updateBoxWeight: (sessionId: string, boxId: string, weightGrams: number) => ActionResult;
 };
 
 type PersistedSession = Omit<Session, "sessionId" | "color" | "boxes"> & {
@@ -38,54 +38,79 @@ export const getSessionById = (
 export const getSessionIds = (state: StoreState): string[] =>
   state.sessions.map((session) => session.sessionId);
 
-const isPersistedSessions = (
+const getPersistedSessions = (
   obj: unknown,
-): obj is { sessions: PersistedSession[] } => {
+): { sessions: PersistedSession[]; hasLegacyWeights: boolean } | null => {
   if (typeof obj !== "object" || obj === null || Array.isArray(obj)) {
-    return false;
+    return null;
   }
 
   const storeRecord = obj as Record<string, unknown>;
   const sessions = storeRecord.sessions;
 
   if (!Array.isArray(sessions)) {
-    return false;
+    return null;
   }
 
-  return sessions.every((session) => {
+  const parsedSessions: PersistedSession[] = [];
+  let hasLegacyWeights = false;
+  for (const session of sessions) {
     if (
       typeof session !== "object" ||
       session === null ||
       Array.isArray(session)
     ) {
-      return false;
+      return null;
     }
 
     const sessionRecord = session as Record<string, unknown>;
-
-    return (
+    if (
       typeof sessionRecord.name === "string" &&
       sessionRecord.name.trim().length > 0 &&
       typeof sessionRecord.startedAt === "number" &&
       Number.isFinite(sessionRecord.startedAt) &&
-      Array.isArray(sessionRecord.boxes) &&
-      sessionRecord.boxes.every((box) => {
+      Array.isArray(sessionRecord.boxes)
+    ) {
+      const boxes: PersistedSession["boxes"] = [];
+      for (const box of sessionRecord.boxes) {
         if (typeof box !== "object" || box === null || Array.isArray(box)) {
-          return false;
+          return null;
         }
 
         const boxRecord = box as Record<string, unknown>;
+        if (typeof boxRecord.weightGrams !== "number") {
+          hasLegacyWeights = true;
+        }
+        const weightGrams =
+          typeof boxRecord.weightGrams === "number"
+            ? boxRecord.weightGrams
+            : typeof boxRecord.weightKg === "number" &&
+                Number.isFinite(boxRecord.weightKg) &&
+                boxRecord.weightKg > 0
+              ? kilogramsToGrams(boxRecord.weightKg)
+              : NaN;
+        if (
+          !Number.isSafeInteger(weightGrams) ||
+          weightGrams <= 0 ||
+          typeof boxRecord.loggedAt !== "number" ||
+          !Number.isFinite(boxRecord.loggedAt)
+        ) {
+          return null;
+        }
+        boxes.push({ weightGrams, loggedAt: boxRecord.loggedAt });
+      }
 
-        return (
-          typeof boxRecord.weightKg === "number" &&
-          Number.isFinite(boxRecord.weightKg) &&
-          boxRecord.weightKg > 0 &&
-          typeof boxRecord.loggedAt === "number" &&
-          Number.isFinite(boxRecord.loggedAt)
-        );
-      })
-    );
-  });
+      parsedSessions.push({
+        name: sessionRecord.name,
+        startedAt: sessionRecord.startedAt,
+        boxes,
+      });
+    } else {
+      return null;
+    }
+  }
+
+  return { sessions: parsedSessions, hasLegacyWeights };
 };
 
 const safeStorage: StateStorage = {
@@ -147,9 +172,9 @@ export const useSessionsStore = create<StoreState & StoreActions>()(
         });
         return { ok: true };
       },
-      createBox: (sessionId, weightKg) => {
+      createBox: (sessionId, weightGrams) => {
         try {
-          validateBoxWeight(weightKg);
+          validateBoxWeight(weightGrams);
         } catch {
           return { ok: false, error: "INVALID_WEIGHT" };
         }
@@ -169,7 +194,7 @@ export const useSessionsStore = create<StoreState & StoreActions>()(
           session.boxes.push({
             boxId: crypto.randomUUID(),
             loggedAt: systemClock(),
-            weightKg: normalizeBoxWeight(weightKg),
+            weightGrams,
           });
         });
         return { ok: true };
@@ -199,9 +224,9 @@ export const useSessionsStore = create<StoreState & StoreActions>()(
         });
         return { ok: true };
       },
-      updateBoxWeight: (sessionId, boxId, weightKg) => {
+      updateBoxWeight: (sessionId, boxId, weightGrams) => {
         try {
-          validateBoxWeight(weightKg);
+          validateBoxWeight(weightGrams);
         } catch {
           return { ok: false, error: "INVALID_WEIGHT" };
         }
@@ -229,7 +254,7 @@ export const useSessionsStore = create<StoreState & StoreActions>()(
             return;
           }
 
-          box.weightKg = normalizeBoxWeight(weightKg);
+          box.weightGrams = weightGrams;
         });
         return { ok: true };
       },
@@ -241,14 +266,15 @@ export const useSessionsStore = create<StoreState & StoreActions>()(
         sessions: state.sessions.map(({ name, startedAt, boxes }) => ({
           name,
           startedAt,
-          boxes: boxes.map(({ weightKg, loggedAt }) => ({
-            weightKg,
+          boxes: boxes.map(({ weightGrams, loggedAt }) => ({
+            weightGrams,
             loggedAt,
           })),
         })),
       }),
       merge: (persisted, initial) => {
-        if (!isPersistedSessions(persisted)) {
+        const persistedSessions = getPersistedSessions(persisted);
+        if (persistedSessions == null) {
           console.warn("Ignoring invalid persisted warehouse session data");
           try {
             const rawValue = safeStorage.getItem("WH_SESSIONS");
@@ -261,9 +287,30 @@ export const useSessionsStore = create<StoreState & StoreActions>()(
           return initial;
         }
 
+        if (persistedSessions.hasLegacyWeights) {
+          safeStorage.setItem(
+            "WH_SESSIONS",
+            JSON.stringify({
+              state: {
+                sessions: persistedSessions.sessions.map(
+                  ({ name, startedAt, boxes }) => ({
+                    name,
+                    startedAt,
+                    boxes: boxes.map(({ weightGrams, loggedAt }) => ({
+                      weightGrams,
+                      loggedAt,
+                    })),
+                  }),
+                ),
+              },
+              version: 0,
+            }),
+          );
+        }
+
         return {
           ...initial,
-          sessions: persisted.sessions.map((session) => ({
+          sessions: persistedSessions.sessions.map((session) => ({
             ...session,
             name: session.name.trim(),
             sessionId: crypto.randomUUID(),

@@ -26,6 +26,7 @@ export const AddBoxForm = ({
           withAsterisk
           autoFocus
           allowNegative={false}
+          decimalScale={3}
           hideControls
           {...form.getInputProps("weightKg")}
         />
